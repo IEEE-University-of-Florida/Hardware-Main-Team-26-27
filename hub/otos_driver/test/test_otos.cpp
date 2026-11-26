@@ -239,7 +239,7 @@ static void testHubLocalization() {
 
     bus.regs[0x1F] = 0x02;
     CHECK(localization.read(43, sample) == Err::Ok);
-    CHECK(!sample.valid() && sample.status.warnOpticalTracking);
+    CHECK(sample.valid() && sample.status.warnOpticalTracking);
 
     bus.failAfterOps = bus.ops + 1;  // Burst read succeeds, status read fails.
     CHECK(localization.read(44, sample) == Err::Bus);
@@ -266,10 +266,13 @@ static void testOdometryFramesAndCovariance() {
     sample.monotonic_time_us = 43;
     sample.position = {3.0f, 4.0f, 1.5707963f};
     sample.velocity = {0.0f, 2.0f, 0.5f};
+    sample.acceleration = {1.0f, 2.0f, 0.0f};
     CHECK(converter.update(sample, odometry));
     NEAR(odometry.odom_pose.x, 3.0, 1e-6);
     NEAR(odometry.body_velocity_x, 2.0, 1e-6);
     NEAR(odometry.body_velocity_y, 0.0, 1e-6);
+    NEAR(odometry.body_accel_x, 2.0, 1e-6);
+    NEAR(odometry.body_accel_y, -1.0, 1e-6);
     NEAR(odometry.yaw_rate, 0.5, 1e-6);
     NEAR(odometry.orientation_z, 0.7071068, 1e-6);
     NEAR(odometry.orientation_w, 0.7071068, 1e-6);
@@ -298,7 +301,7 @@ static void testOdometryGapsAndReset() {
 
     sample.position.x = 4.0f;
     sample.monotonic_time_us = 2;
-    sample.status.raw = 0x02;
+    sample.status.raw = 0x40;
     CHECK(!converter.update(sample, odometry));
     CHECK(odometry.monotonic_time_us == 1);
     sample.status.raw = 0;
@@ -306,15 +309,67 @@ static void testOdometryGapsAndReset() {
     CHECK(converter.update(sample, odometry));
     CHECK(odometry.pose_covariance[0] == before_gap);
 
-    converter.markGap();
+    // A bus failure has no sample to pass to the converter.
     sample.position.x = 7.0f;
     CHECK(converter.update(sample, odometry));
-    CHECK(odometry.pose_covariance[0] == before_gap);
+    CHECK(odometry.pose_covariance[0] > before_gap);
 
     converter.reset();
     sample.position.x = 0.0f;
     CHECK(converter.update(sample, odometry));
     NEAR(odometry.pose_covariance[0], 1e-3, 1e-7);
+}
+
+static void testStandstillDeadband() {
+    OtosOdometryConverter converter;
+    OtosOdometry odometry{};
+    OtosSample sample{};
+    CHECK(converter.update(sample, odometry));
+    const auto initial = odometry.pose_covariance;
+    for (int i = 0; i < 1000; ++i) {
+        sample.position.x = i % 2 ? 0.0005f : -0.0005f;
+        CHECK(converter.update(sample, odometry));
+    }
+    CHECK(odometry.pose_covariance == initial);
+
+    OtosOdometryConfig config;
+    config.standstill_deadband_m = 0.0001f;
+    config.pose_drift_per_meter[0] = 1.0f;
+    OtosOdometryConverter finer(config);
+    CHECK(finer.update(sample, odometry));
+    const auto finer_initial = odometry.pose_covariance;
+    sample.position.x = -0.0005f;
+    CHECK(finer.update(sample, odometry));
+    CHECK(odometry.pose_covariance[0] > finer_initial[0]);
+}
+
+static void testIndividualStatusBits() {
+    for (unsigned bit = 0; bit < 8; ++bit) {
+        SimBus bus;
+        OtosLocalization localization;
+        CHECK(localization.begin(bus, OtosCalibration{}) == Err::Ok);
+        bus.regs[0x1F] = static_cast<uint8_t>(1u << bit);
+        OtosSample sample{};
+        CHECK(localization.read(1, sample) == Err::Ok);
+        const bool warning = bit == 0 || bit == 1;
+        const bool error = bit == 6 || bit == 7;
+        CHECK(sample.status.warnTiltAngle == (bit == 0));
+        CHECK(sample.status.warnOpticalTracking == (bit == 1));
+        CHECK(sample.status.errorPaa == (bit == 6));
+        CHECK(sample.status.errorLsm == (bit == 7));
+        CHECK(sample.status.anyProblem() == (warning || error));
+        CHECK(sample.valid() == !error);
+
+        OtosOdometryConfig config;
+        config.warning_variance_factor = 6.0f;
+        OtosOdometryConverter converter(config);
+        OtosOdometry odometry{};
+        CHECK(converter.update(sample, odometry) == !error);
+        if (!error) {
+            NEAR(odometry.pose_covariance[0], warning ? 6e-3f : 1e-3f, 1e-7);
+            NEAR(odometry.twist_covariance[35], warning ? 6e-3f : 1e-3f, 1e-7);
+        }
+    }
 }
 
 int main() {
@@ -331,6 +386,8 @@ int main() {
     testHubLocalization();
     testOdometryFramesAndCovariance();
     testOdometryGapsAndReset();
+    testStandstillDeadband();
+    testIndividualStatusBits();
     printf("%d checks passed, %d failed\n", g_pass, g_fail);
     return g_fail == 0 ? 0 : 1;
 }

@@ -189,10 +189,10 @@ Err Otos::getStatus(Status& st) {
     Err e = readRegs(kRegStatus, &r, 1);
     if (e != Err::Ok) return e;
     st.raw = r;
-    st.warnTiltAngle = (r & (1u << 0)) != 0;
-    st.warnOpticalTracking = (r & (1u << 1)) != 0;
-    st.errorPaa = (r & (1u << 6)) != 0;
-    st.errorLsm = (r & (1u << 7)) != 0;
+    st.warnTiltAngle = (r & Status::kTilt) != 0;
+    st.warnOpticalTracking = (r & Status::kOptical) != 0;
+    st.errorPaa = (r & Status::kPaa) != 0;
+    st.errorLsm = (r & Status::kLsm) != 0;
     return Err::Ok;
 }
 

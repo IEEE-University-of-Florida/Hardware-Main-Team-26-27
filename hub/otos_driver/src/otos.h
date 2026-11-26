@@ -47,7 +47,12 @@ struct Status {
     bool warnOpticalTracking; // optical tracking unreliable (height/surface)
     bool errorPaa;            // optical sensor fatal error
     bool errorLsm;            // IMU fatal error
-    bool anyProblem() const { return raw != 0; }
+    enum : uint8_t {
+        kTilt = 1u << 0, kOptical = 1u << 1, kPaa = 1u << 6, kLsm = 1u << 7
+    };
+    bool hasWarning() const { return (raw & (kTilt | kOptical)) != 0; }
+    bool hasError() const { return (raw & (kPaa | kLsm)) != 0; }
+    bool anyProblem() const { return hasWarning() || hasError(); }
 };
 
 // Minimal I2C interface. Register reads/writes auto-increment the address.

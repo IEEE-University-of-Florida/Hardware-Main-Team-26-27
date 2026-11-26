@@ -18,7 +18,7 @@ The simulator checks decoding, calibration, error handling, the hub wrapper, and
 
 The body-frame velocity conversion and distance-based covariance model follow [Moritz Boeker's ROS 2 OTOS driver](https://github.com/moritzboeker/ros2_sparkfun_otos_driver). The [upstream MIT notice](LICENSE.ros2_sparkfun_otos_driver) is included here.
 
-The converter adds the squared product of the configured drift coefficient and observed distance to the initial pose variance. Tune the bench defaults with repeated runs on the actual track. After an invalid sample or read failure it starts a new distance segment at the next valid pose, preserving accumulated variance. Call `reset()` when deliberately re-zeroing the sensor.
+The converter adds the squared product of the configured drift coefficient and observed distance to the initial pose variance. Tune the bench defaults with repeated runs on the actual track. Per-sample deltas at or below the 1 mm standstill deadband do not count toward observed travel. A bus read failure preserves the last position so the next good sample counts the full displacement. A fatal optical or IMU status breaks the distance segment and preserves accumulated variance. Tracking and tilt warnings inflate planar pose and twist variance by the configured factor for that sample. Reserved status bits are ignored. Call `reset()` when deliberately re-zeroing the sensor.
 
 ## Bench bring-up
 

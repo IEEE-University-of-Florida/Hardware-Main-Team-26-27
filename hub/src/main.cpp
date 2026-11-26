@@ -55,7 +55,6 @@ extern "C" void app_main() {
         OtosOdometry reading{};
         const auto result = localization.read(static_cast<uint64_t>(esp_timer_get_time()), sample);
         if (result != otos::Err::Ok) {
-            odometry.markGap();
             ESP_LOGW(kLogTag, "Read failed: %s", otos::errName(result));
         } else if (!odometry.update(sample, reading)) {
             ESP_LOGW(kLogTag, "Tracking status: 0x%02x", static_cast<unsigned int>(sample.status.raw));

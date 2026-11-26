@@ -15,7 +15,7 @@ struct OtosSample {
     otos::Pose acceleration;
     otos::Status status;
 
-    bool valid() const { return !status.anyProblem(); }
+    bool valid() const { return !status.hasError(); }
 };
 
 class OtosLocalization {

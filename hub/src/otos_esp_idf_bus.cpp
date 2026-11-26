@@ -16,6 +16,7 @@ bool OtosEspIdfBus::ping() {
 }
 
 bool OtosEspIdfBus::read(uint8_t reg, uint8_t* data, size_t length) {
+    if (length == 0) return false;
     return i2c_master_transmit_receive(device_, &reg, 1, data, length, kTimeoutMs) == ESP_OK;
 }
 
