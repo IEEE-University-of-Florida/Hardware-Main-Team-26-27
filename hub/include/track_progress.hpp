@@ -1,3 +1,3 @@
 #pragma once
 
-// Course-relative progress, lap crossings, and pit and finish approach cues.
+void runTrackProgressTask(void* navigation_queue);

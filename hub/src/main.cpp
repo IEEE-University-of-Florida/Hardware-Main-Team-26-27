@@ -1,12 +1,10 @@
 #include "board_config.hpp"
 #include "otos_esp_idf_bus.hpp"
-#include "otos_localization.hpp"
-#include "otos_odometry.hpp"
+#include "otos_task.hpp"
+#include "track_progress.hpp"
 
 #include "esp_err.h"
 #include "esp_log.h"
-#include "esp_timer.h"
-#include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
 namespace {
@@ -38,31 +36,16 @@ extern "C" void app_main() {
     i2c_master_dev_handle_t device = nullptr;
     ESP_ERROR_CHECK(i2c_master_bus_add_device(master, &device_config, &device));
 
-    OtosEspIdfBus bus(master, device);
-    OtosLocalization localization;
-    OtosOdometryConverter odometry;
-    ESP_LOGI(kLogTag, "Keep the robot still during OTOS calibration");
-    // Bench bring-up only. Once running, a read failure never restarts calibration.
-    auto initialized = localization.begin(bus, OtosCalibration{});
-    while (initialized != otos::Err::Ok) {
-        ESP_LOGW(kLogTag, "Startup failed: %s; retrying in 2 seconds", otos::errName(initialized));
-        vTaskDelay(pdMS_TO_TICKS(2000));
-        initialized = localization.begin(bus, OtosCalibration{});
-    }
+    static OtosEspIdfBus bus(master, device);
+    static StaticQueue_t navigation_control;
+    alignas(OtosUpdate) static uint8_t navigation_storage[sizeof(OtosUpdate)];
+    const auto navigation_queue = xQueueCreateStatic(1, sizeof(OtosUpdate),
+                                                      navigation_storage, &navigation_control);
+    ESP_ERROR_CHECK(navigation_queue ? ESP_OK : ESP_ERR_NO_MEM);
 
-    while (true) {
-        OtosSample sample{};
-        OtosOdometry reading{};
-        const auto result = localization.read(static_cast<uint64_t>(esp_timer_get_time()), sample);
-        if (result != otos::Err::Ok) {
-            ESP_LOGW(kLogTag, "Read failed: %s", otos::errName(result));
-        } else if (!odometry.update(sample, reading)) {
-            ESP_LOGW(kLogTag, "Tracking status: 0x%02x", static_cast<unsigned int>(sample.status.raw));
-        } else {
-            ESP_LOGI(kLogTag, "x=%.3f m y=%.3f m yaw=%.3f rad body_vx=%.3f m/s body_vy=%.3f m/s",
-                     reading.odom_pose.x, reading.odom_pose.y, reading.odom_pose.h,
-                     reading.body_velocity_x, reading.body_velocity_y);
-        }
-        vTaskDelay(pdMS_TO_TICKS(100));
-    }
+    static OtosTaskConfig otos_config{bus, navigation_queue};
+    ESP_ERROR_CHECK(xTaskCreate(runTrackProgressTask, "track_progress", 4096,
+                                navigation_queue, 4, nullptr) == pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
+    ESP_ERROR_CHECK(xTaskCreate(runOtosTask, "otos_sensor", 4096,
+                                &otos_config, 5, nullptr) == pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
 }

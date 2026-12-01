@@ -1,3 +1,6 @@
 #include "motion_planner.hpp"
 
-// TODO: Translate race intent, pose, and track observations into commands after the drivetrain model is chosen.
+void MotionPlanner::updateLocalization(const OtosUpdate& update) {
+    localization_ = update;
+    // TODO: Use localization and race intent to produce drivetrain and downforce commands.
+}

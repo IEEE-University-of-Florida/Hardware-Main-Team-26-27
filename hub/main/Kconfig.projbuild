@@ -10,4 +10,14 @@ config HUB_OTOS_SCL_GPIO
     range -1 48
     default -1
 
+config HUB_OTOS_RATE_HZ
+    int "OTOS sample rate (Hz)"
+    range 1 100
+    default 50
+
+config HUB_OTOS_LOG_INTERVAL
+    int "Log one OTOS reading per N samples"
+    range 1 10000
+    default 50
+
 endmenu

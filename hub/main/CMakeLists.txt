@@ -1,6 +1,9 @@
 idf_component_register(
     SRCS
         "../src/main.cpp"
+        "../src/otos_task.cpp"
+        "../src/track_progress.cpp"
+        "../src/motion_planner.cpp"
         "../src/otos_localization.cpp"
         "../src/otos_odometry.cpp"
         "../src/otos_esp_idf_bus.cpp"
