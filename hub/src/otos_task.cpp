@@ -34,6 +34,9 @@ void runOtosTask(void* context) {
         result = localization.read(now_us, sample);
         update.valid = result == otos::Err::Ok && converter.update(sample, update.odometry);
         xQueueOverwrite(config.navigation_queue, &update);
+#ifdef CONFIG_HUB_ROS_DEBUG
+        if (config.debug_queue) xQueueOverwrite(config.debug_queue, &update);
+#endif
 
         if (++samples_since_log == CONFIG_HUB_OTOS_LOG_INTERVAL) {
             samples_since_log = 0;

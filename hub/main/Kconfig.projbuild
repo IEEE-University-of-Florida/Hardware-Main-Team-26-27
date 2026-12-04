@@ -20,4 +20,11 @@ config HUB_OTOS_LOG_INTERVAL
     range 1 10000
     default 50
 
+config HUB_ROS_DEBUG
+    bool "Publish OTOS debug data over native USB serial"
+    default n
+    help
+        Runs an optional micro-ROS task. The onboard navigation queue operates
+        independently of the agent. Use UART0 or no console with this option.
+
 endmenu

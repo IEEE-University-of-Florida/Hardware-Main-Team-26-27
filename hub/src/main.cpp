@@ -1,6 +1,7 @@
 #include "board_config.hpp"
 #include "otos_esp_idf_bus.hpp"
 #include "otos_task.hpp"
+#include "ros_debug_task.hpp"
 #include "track_progress.hpp"
 
 #include "esp_err.h"
@@ -43,7 +44,19 @@ extern "C" void app_main() {
                                                       navigation_storage, &navigation_control);
     ESP_ERROR_CHECK(navigation_queue ? ESP_OK : ESP_ERR_NO_MEM);
 
+#ifdef CONFIG_HUB_ROS_DEBUG
+    static StaticQueue_t debug_control;
+    alignas(OtosUpdate) static uint8_t debug_storage[sizeof(OtosUpdate)];
+    auto debug_queue = xQueueCreateStatic(1, sizeof(OtosUpdate), debug_storage, &debug_control);
+    if (debug_queue && xTaskCreate(runRosDebugTask, "ros_debug", 8192,
+                                   debug_queue, 1, nullptr) != pdPASS) {
+        ESP_LOGW(kLogTag, "Could not start optional ROS debug task");
+        debug_queue = nullptr;
+    }
+    static OtosTaskConfig otos_config{bus, navigation_queue, debug_queue};
+#else
     static OtosTaskConfig otos_config{bus, navigation_queue};
+#endif
     ESP_ERROR_CHECK(xTaskCreate(runTrackProgressTask, "track_progress", 4096,
                                 navigation_queue, 4, nullptr) == pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
     ESP_ERROR_CHECK(xTaskCreate(runOtosTask, "otos_sensor", 4096,

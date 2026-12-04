@@ -9,5 +9,9 @@ idf_component_register(
         "../src/otos_esp_idf_bus.cpp"
         "../otos_driver/src/otos.cpp"
     INCLUDE_DIRS "../include" "../otos_driver/src"
-    PRIV_REQUIRES esp_driver_i2c esp_timer
+    PRIV_REQUIRES esp_driver_i2c esp_timer esp_driver_usb_serial_jtag
 )
+
+if(CONFIG_HUB_ROS_DEBUG)
+    target_sources(${COMPONENT_LIB} PRIVATE "../src/ros_debug_task.cpp")
+endif()
