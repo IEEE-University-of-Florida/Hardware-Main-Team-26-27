@@ -24,5 +24,5 @@ The converter adds the squared product of the configured drift coefficient and o
 
 - Connect the OTOS to the ESP32 with 3.3 V, ground, SDA, and SCL. Use the actual board pinout and confirm the bus has pull-ups. The sensor uses address `0x17`. Start at 100 kHz.
 - Configure the two GPIO numbers in ESP-IDF `menuconfig` under **Hub hardware**. Keep the robot still and level while the driver checks the device, runs its self-test, and calibrates the IMU.
-- The current bench app uses unity scalars and a zero mounting offset. Measure the actual offset from the robot origin, then measure a straight push and several full turns to determine the linear and angular scalars before using the readings for navigation.
+- Kconfig defaults are unity scalars and a zero mounting offset. Record measured values using the [calibration and track validation plan](../docs/otos_bringup.md).
 - Check the pose when stationary, pushed a measured distance, and rotated a known angle on the track surface. Confirm the axes and yaw direction, then confirm a disconnected sensor reports a read failure and degraded tracking reports a status warning.

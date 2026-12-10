@@ -20,6 +20,38 @@ config HUB_OTOS_LOG_INTERVAL
     range 1 10000
     default 50
 
+config HUB_OTOS_LINEAR_SCALAR_MILLI
+    int "OTOS linear scalar x 1000"
+    range 872 1127
+    default 1000
+
+config HUB_OTOS_ANGULAR_SCALAR_MILLI
+    int "OTOS angular scalar x 1000"
+    range 872 1127
+    default 1000
+
+config HUB_OTOS_OFFSET_X_MM
+    int "OTOS mount offset forward X (mm)"
+    range -9999 9999
+    default 0
+
+config HUB_OTOS_OFFSET_Y_MM
+    int "OTOS mount offset left Y (mm)"
+    range -9999 9999
+    default 0
+
+config HUB_OTOS_OFFSET_YAW_MDEG
+    int "OTOS mount yaw offset counterclockwise (millidegrees)"
+    range -180000 180000
+    default 0
+
+config HUB_OTOS_CALIBRATION_PRINT
+    bool "Print OTOS bench calibration samples as CSV"
+    default n
+    help
+        Prints CSV fields on the console at the configured log interval.
+        Use a short interval for bench measurements and the normal interval for race runs.
+
 config HUB_ROS_DEBUG
     bool "Publish OTOS debug data over native USB serial"
     default n
