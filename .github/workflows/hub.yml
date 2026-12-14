@@ -1,0 +1,59 @@
+name: Hub
+
+on:
+  push:
+    paths:
+      - 'hub/**'
+      - '.github/workflows/hub.yml'
+  pull_request:
+    paths:
+      - 'hub/**'
+      - '.github/workflows/hub.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  host-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S hub/otos_driver -B hub/otos_driver/build -DCMAKE_BUILD_TYPE=Debug
+      - run: cmake --build hub/otos_driver/build --parallel
+      - run: ctest --test-dir hub/otos_driver/build --output-on-failure
+
+  esp32s3:
+    name: ESP32-S3 (ROS debug ${{ matrix.ros_debug }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container:
+      image: espressif/idf:release-v5.4
+    strategy:
+      fail-fast: false
+      matrix:
+        ros_debug: ['off', 'on']
+    defaults:
+      run:
+        shell: bash
+        working-directory: hub
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build ESP32-S3 firmware
+        env:
+          HUB_CI_ROS_DEBUG: ${{ matrix.ros_debug }}
+        run: |
+          source /opt/esp/idf/export.sh
+          python -m pip install catkin_pkg colcon-common-extensions lark
+          if [[ "$HUB_CI_ROS_DEBUG" == on ]]; then
+            printf 'CONFIG_HUB_ROS_DEBUG=y\n' > ci.defaults
+          else
+            printf '# CONFIG_HUB_ROS_DEBUG is not set\n' > ci.defaults
+          fi
+          idf.py -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;ci.defaults' set-target esp32s3
+          idf.py build
+          if [[ "$HUB_CI_ROS_DEBUG" == on ]]; then
+            grep -qx 'CONFIG_HUB_ROS_DEBUG=y' sdkconfig
+          else
+            grep -qx '# CONFIG_HUB_ROS_DEBUG is not set' sdkconfig
+          fi
