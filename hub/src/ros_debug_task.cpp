@@ -56,7 +56,12 @@ struct RosSession {
         auto allocator = rcl_get_default_allocator();
         has_support = rclc_support_init(&support, 0, nullptr, &allocator) == RCL_RET_OK;
         if (!has_support) return false;
-        has_node = rclc_node_init_default(&node, "otos_odometry", "", &support) == RCL_RET_OK;
+        auto node_options = rcl_node_get_default_options();
+        // Reserve the two publisher slots for sensor messages.
+        node_options.enable_rosout = false;
+        has_node = rclc_node_init_with_options(&node, "otos_odometry", "", &support,
+                                              &node_options) == RCL_RET_OK;
+        if (rcl_node_options_fini(&node_options) != RCL_RET_OK) rcl_reset_error();
         if (!has_node) return false;
         has_odom = rclc_publisher_init_best_effort(&odom, &node,
             ROSIDL_GET_MSG_TYPE_SUPPORT(nav_msgs, msg, Odometry), "odom") == RCL_RET_OK;
