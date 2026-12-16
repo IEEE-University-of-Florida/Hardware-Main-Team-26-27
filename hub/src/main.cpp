@@ -47,12 +47,7 @@ extern "C" void app_main() {
 #ifdef CONFIG_HUB_ROS_DEBUG
     static StaticQueue_t debug_control;
     alignas(OtosUpdate) static uint8_t debug_storage[sizeof(OtosUpdate)];
-    auto debug_queue = xQueueCreateStatic(1, sizeof(OtosUpdate), debug_storage, &debug_control);
-    if (debug_queue && xTaskCreate(runRosDebugTask, "ros_debug", 8192,
-                                   debug_queue, 1, nullptr) != pdPASS) {
-        ESP_LOGW(kLogTag, "Could not start optional ROS debug task");
-        debug_queue = nullptr;
-    }
+    const auto debug_queue = xQueueCreateStatic(1, sizeof(OtosUpdate), debug_storage, &debug_control);
     static OtosTaskConfig otos_config{bus, navigation_queue, debug_queue};
 #else
     static OtosTaskConfig otos_config{bus, navigation_queue};
@@ -61,4 +56,10 @@ extern "C" void app_main() {
                                 navigation_queue, 4, nullptr) == pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
     ESP_ERROR_CHECK(xTaskCreate(runOtosTask, "otos_sensor", 4096,
                                 &otos_config, 5, nullptr) == pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
+#ifdef CONFIG_HUB_ROS_DEBUG
+    if (!debug_queue || xTaskCreate(runRosDebugTask, "ros_debug", 8192,
+                                    debug_queue, 1, nullptr) != pdPASS) {
+        ESP_LOGW(kLogTag, "Could not start optional ROS debug task");
+    }
+#endif
 }

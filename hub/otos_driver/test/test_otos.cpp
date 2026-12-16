@@ -343,6 +343,35 @@ static void testStandstillDeadband() {
     CHECK(odometry.pose_covariance[0] > finer_initial[0]);
 }
 
+static void testBusErrorDistanceThroughLocalization() {
+    SimBus bus;
+    OtosLocalization localization;
+    OtosOdometryConverter converter;
+    OtosOdometry odometry{};
+    OtosSample sample{};
+    CHECK(localization.begin(bus, OtosCalibration{}) == Err::Ok);
+    CHECK(localization.read(1, sample) == Err::Ok);
+    CHECK(converter.update(sample, odometry));
+
+    bus.setRaw16(0x20, 8192);
+    bus.failAfterOps = bus.ops;
+    CHECK(localization.read(2, sample) == Err::Bus);
+    bus.failAfterOps = -1;
+    bus.setRaw16(0x20, 16384);  // 5 m since the last successful sample.
+    CHECK(localization.read(3, sample) == Err::Ok);
+    CHECK(converter.update(sample, odometry));
+    NEAR(odometry.pose_covariance[0], 0.001625f, 1e-7);
+
+    bus.regs[0x1F] = otos::Status::kLsm;
+    CHECK(localization.read(4, sample) == Err::Ok);
+    CHECK(!converter.update(sample, odometry));
+    bus.regs[0x1F] = 0;
+    bus.setRaw16(0x20, 24576);
+    CHECK(localization.read(5, sample) == Err::Ok);
+    CHECK(converter.update(sample, odometry));
+    NEAR(odometry.pose_covariance[0], 0.001625f, 1e-7);
+}
+
 static void testIndividualStatusBits() {
     for (unsigned bit = 0; bit < 8; ++bit) {
         SimBus bus;
@@ -387,6 +416,7 @@ int main() {
     testOdometryFramesAndCovariance();
     testOdometryGapsAndReset();
     testStandstillDeadband();
+    testBusErrorDistanceThroughLocalization();
     testIndividualStatusBits();
     printf("%d checks passed, %d failed\n", g_pass, g_fail);
     return g_fail == 0 ? 0 : 1;
