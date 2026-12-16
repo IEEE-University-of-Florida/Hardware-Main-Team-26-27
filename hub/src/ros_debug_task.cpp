@@ -43,6 +43,7 @@ size_t readUsb(uxrCustomTransport*, uint8_t* data, size_t length, int timeout_ms
 }
 
 struct RosSession {
+    rcl_allocator_t allocator = rcl_get_default_allocator();
     rclc_support_t support{};
     rcl_node_t node = rcl_get_zero_initialized_node();
     rcl_publisher_t odom = rcl_get_zero_initialized_publisher();
@@ -53,9 +54,10 @@ struct RosSession {
     bool has_imu = false;
 
     bool connect() {
-        auto allocator = rcl_get_default_allocator();
-        has_support = rclc_support_init(&support, 0, nullptr, &allocator) == RCL_RET_OK;
-        if (!has_support) return false;
+        // rclc retains the allocator pointer and can fail after opening its context.
+        const auto result = rclc_support_init(&support, 0, nullptr, &allocator);
+        has_support = rcl_context_is_valid(&support.context);
+        if (result != RCL_RET_OK) return false;
         auto node_options = rcl_node_get_default_options();
         // Reserve the two publisher slots for sensor messages.
         node_options.enable_rosout = false;
