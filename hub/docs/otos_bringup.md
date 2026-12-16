@@ -7,7 +7,7 @@ Record the firmware revision, board and sensor revision, mount height, surface, 
 1. Confirm 3.3 V, ground, SDA and SCL, and pull-ups for the 100 kHz bus. Set the actual SDA and SCL GPIOs in **Hub hardware** under `idf.py menuconfig`. The OTOS address is `0x17`.
 2. Measure the sensor's mounting offset from the robot origin. Set `HUB_OTOS_OFFSET_X_MM` positive forward, `HUB_OTOS_OFFSET_Y_MM` positive left, and `HUB_OTOS_OFFSET_YAW_MDEG` positive counterclockwise. Verify axes with a forward push, a leftward push, and a counterclockwise turn.
 3. Start still and level. Each power-up checks the sensor, calibrates the IMU, writes the configured scalars and offset, and zeros tracking.
-4. For calibration, enable `HUB_OTOS_CALIBRATION_PRINT` and choose `HUB_OTOS_LOG_INTERVAL` for the needed resolution. Capture lines beginning with the `OTOS_CAL,` marker from the UART0 console. A status value of zero indicates no defined warning or error on a healthy sample. Review nonzero values against the status bits before using those measurements. Disable calibration printing for a race-timing run.
+4. For calibration, enable `HUB_OTOS_CALIBRATION_PRINT` and choose `HUB_OTOS_LOG_INTERVAL` for the needed resolution. Capture records with the `OTOS_CAL,` marker from the UART0 console. Divide the integer position, angle, and rate fields by one million for SI units. A status value of zero indicates no defined warning or error on a healthy sample. Review nonzero values against the status bits before using those measurements. Disable calibration printing for a race-timing run.
 
 ## Scalar measurements
 

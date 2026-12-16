@@ -1,5 +1,6 @@
 #include "otos_task.hpp"
 
+#include <cmath>
 #include <inttypes.h>
 
 #include "esp_log.h"
@@ -22,6 +23,11 @@ constexpr OtosCalibration kCalibration{
      CONFIG_HUB_OTOS_OFFSET_Y_MM * kMillimetersToMeters,
      CONFIG_HUB_OTOS_OFFSET_YAW_MDEG * kMillidegreesToRadians}
 };
+
+int32_t forConsole(float value, float units_per_si) {
+    // Keep formatting in the sampling task on the integer printf path.
+    return static_cast<int32_t>(std::lround(value * units_per_si));
+}
 }
 
 void runOtosTask(void* context) {
@@ -37,7 +43,7 @@ void runOtosTask(void* context) {
     }
 
 #ifdef CONFIG_HUB_OTOS_CALIBRATION_PRINT
-    ESP_LOGI(kTag, "OTOS_CAL,time_us,x_m,y_m,yaw_rad,vx_body_mps,vy_body_mps,yaw_rate_radps,status");
+    ESP_LOGI(kTag, "OTOS_CAL,time_us,x_um,y_um,yaw_urad,vx_body_um_s,vy_body_um_s,yaw_rate_urad_s,status");
 #endif
 
     unsigned samples_since_log = 0;
@@ -61,16 +67,24 @@ void runOtosTask(void* context) {
 #ifdef CONFIG_HUB_OTOS_CALIBRATION_PRINT
             } else if (update.valid) {
                 const auto& reading = update.odometry;
-                ESP_LOGI(kTag, "OTOS_CAL,%" PRIu64 ",%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%u",
-                         reading.monotonic_time_us, reading.odom_pose.x, reading.odom_pose.y,
-                         reading.odom_pose.h, reading.body_velocity_x, reading.body_velocity_y,
-                         reading.yaw_rate, static_cast<unsigned>(sample.status.raw));
+                constexpr float kMicroPerSi = 1e6f;
+                ESP_LOGI(kTag, "OTOS_CAL,%" PRIu64 ",%" PRId32 ",%" PRId32 ",%" PRId32
+                         ",%" PRId32 ",%" PRId32 ",%" PRId32 ",%u",
+                         reading.monotonic_time_us, forConsole(reading.odom_pose.x, kMicroPerSi),
+                         forConsole(reading.odom_pose.y, kMicroPerSi),
+                         forConsole(reading.odom_pose.h, kMicroPerSi),
+                         forConsole(reading.body_velocity_x, kMicroPerSi),
+                         forConsole(reading.body_velocity_y, kMicroPerSi),
+                         forConsole(reading.yaw_rate, kMicroPerSi),
+                         static_cast<unsigned>(sample.status.raw));
 #endif
             } else if (sample.status.anyProblem()) {
                 ESP_LOGW(kTag, "Tracking status: 0x%02x", static_cast<unsigned>(sample.status.raw));
             } else {
                 const auto& pose = update.odometry.odom_pose;
-                ESP_LOGI(kTag, "x=%.3f m y=%.3f m yaw=%.3f rad", pose.x, pose.y, pose.h);
+                ESP_LOGI(kTag, "x=%" PRId32 " mm y=%" PRId32 " mm yaw=%" PRId32 " mrad",
+                         forConsole(pose.x, 1000.0f), forConsole(pose.y, 1000.0f),
+                         forConsole(pose.h, 1000.0f));
             }
         }
 
