@@ -23,7 +23,7 @@ flowchart LR
 
 The SparkFun OTOS is the localization sensor on the ESP32 side. The camera handles visual observations for the race. The Pico drives all five motor channels through their respective controllers. The drivetrain layout, board variants, and motor controller models will determine the pinout and control interfaces.
 
-The hub is an ESP-IDF firmware project with a ROS 2 Jazzy micro-ROS dependency. The OTOS firmware currently reports pose over the local console. Connecting to a ROS 2 graph requires an ESP32 micro-ROS node, a configured transport, and a matching agent. See the [hub build and ROS 2 notes](hub/README.md).
+The ESP32 hub sends OTOS updates directly to onboard navigation. An optional micro-ROS Jazzy node publishes `/odom` and `/imu` over native USB serial when a laptop agent is attached. See the [hub architecture, build, and debug instructions](hub/README.md).
 
 ## ESP32–Pico interface
 
