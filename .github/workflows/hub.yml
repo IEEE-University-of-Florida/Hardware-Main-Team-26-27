@@ -45,15 +45,21 @@ jobs:
         run: |
           source /opt/esp/idf/export.sh
           python -m pip install catkin_pkg colcon-common-extensions lark
+          # Compile-only GPIOs keep the configured code paths in the linked image.
+          printf 'CONFIG_HUB_OTOS_SDA_GPIO=4\nCONFIG_HUB_OTOS_SCL_GPIO=5\n' > ci.defaults
           if [[ "$HUB_CI_ROS_DEBUG" == on ]]; then
-            printf 'CONFIG_HUB_ROS_DEBUG=y\n' > ci.defaults
+            printf 'CONFIG_HUB_ROS_DEBUG=y\n' >> ci.defaults
           else
-            printf '# CONFIG_HUB_ROS_DEBUG is not set\n' > ci.defaults
+            printf '# CONFIG_HUB_ROS_DEBUG is not set\n' >> ci.defaults
           fi
           idf.py -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;ci.defaults' set-target esp32s3
           idf.py build
+          xtensa-esp32s3-elf-nm -C build/hardware_hub.elf > hub.symbols
+          grep -Fq 'runOtosTask(void*)' hub.symbols
           if [[ "$HUB_CI_ROS_DEBUG" == on ]]; then
             grep -qx 'CONFIG_HUB_ROS_DEBUG=y' sdkconfig
+            grep -Fq 'runRosDebugTask(void*)' hub.symbols
           else
             grep -qx '# CONFIG_HUB_ROS_DEBUG is not set' sdkconfig
+            if grep -Fq 'runRosDebugTask(void*)' hub.symbols; then exit 1; fi
           fi
