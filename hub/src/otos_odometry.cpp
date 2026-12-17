@@ -34,10 +34,12 @@ bool OtosOdometryConverter::update(const OtosSample& sample, OtosOdometry& outpu
         const float deadband = config_.standstill_deadband_m;
         if (delta_squared > deadband * deadband) {
             distance_m_ += std::sqrt(delta_squared);
+            previous_position_ = sample.position;
         }
+    } else {
+        previous_position_ = sample.position;
+        has_previous_position_ = true;
     }
-    previous_position_ = sample.position;
-    has_previous_position_ = true;
 
     auto variance = config_.pose_variance;
     const float warning_factor = sample.status.hasWarning() ? config_.warning_variance_factor : 1.0f;

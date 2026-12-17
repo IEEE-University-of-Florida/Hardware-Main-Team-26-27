@@ -327,7 +327,7 @@ static void testStandstillDeadband() {
     CHECK(converter.update(sample, odometry));
     const auto initial = odometry.pose_covariance;
     for (int i = 0; i < 1000; ++i) {
-        sample.position.x = i % 2 ? 0.0005f : -0.0005f;
+        sample.position.x = i % 2 ? 0.0004f : -0.0004f;
         CHECK(converter.update(sample, odometry));
     }
     CHECK(odometry.pose_covariance == initial);
@@ -338,9 +338,28 @@ static void testStandstillDeadband() {
     OtosOdometryConverter finer(config);
     CHECK(finer.update(sample, odometry));
     const auto finer_initial = odometry.pose_covariance;
-    sample.position.x = -0.0005f;
+    sample.position.x = -0.0004f;
     CHECK(finer.update(sample, odometry));
     CHECK(odometry.pose_covariance[0] > finer_initial[0]);
+}
+
+static void testSlowCreepCounted() {
+    OtosOdometryConfig config;
+    config.pose_drift_per_meter[0] = 1.0f;
+    OtosOdometryConverter converter(config);
+    OtosOdometry odometry{};
+    OtosSample sample{};
+    CHECK(converter.update(sample, odometry));
+    const float initial_variance = odometry.pose_covariance[0];
+
+    for (int step = 1; step <= 100; ++step) {
+        sample.position.x = step * 0.0005f;
+        CHECK(converter.update(sample, odometry));
+    }
+
+    const float distance_m = sqrtf(odometry.pose_covariance[0] - initial_variance) /
+                             config.pose_drift_per_meter[0];
+    NEAR(distance_m, 0.05f, 0.001f);
 }
 
 static void testBusErrorDistanceThroughLocalization() {
@@ -416,6 +435,7 @@ int main() {
     testOdometryFramesAndCovariance();
     testOdometryGapsAndReset();
     testStandstillDeadband();
+    testSlowCreepCounted();
     testBusErrorDistanceThroughLocalization();
     testIndividualStatusBits();
     printf("%d checks passed, %d failed\n", g_pass, g_fail);
